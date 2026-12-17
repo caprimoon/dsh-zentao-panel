@@ -1,0 +1,5 @@
+# 禅道面板：侧栏新增「禅道」入口，主面板展示我的未完成任务 / 未关闭 Bug。
+# insert 行的 name 必须是已安装形态下的 npm 包名。
+- insert:
+    - id: zentao-panel
+      name: dsh-zentao-panel

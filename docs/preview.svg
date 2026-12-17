@@ -1,0 +1,77 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="300" viewBox="0 0 640 300" role="img" aria-label="A sidebar column with a ZenTao entry selected and a panel showing summary cards and a list of task rows">
+  <rect width="640" height="300" fill="#f5f7fb"/>
+
+  <!-- left column -->
+  <rect x="24" y="24" width="150" height="252" rx="12" fill="#eaeef5"/>
+  <rect x="40" y="44" width="34" height="8" rx="4" fill="#c8d2e0"/>
+  <g fill="#c8d2e0">
+    <rect x="40" y="76" width="10" height="10" rx="3"/>
+    <rect x="60" y="77" width="54" height="8" rx="4"/>
+    <rect x="40" y="104" width="10" height="10" rx="3"/>
+    <rect x="60" y="105" width="68" height="8" rx="4"/>
+  </g>
+  <!-- selected row -->
+  <rect x="32" y="126" width="134" height="28" rx="8" fill="#dfe8f6"/>
+  <g fill="#315fb3">
+    <rect x="40" y="133" width="14" height="14" rx="4"/>
+    <rect x="62" y="136" width="52" height="8" rx="4"/>
+  </g>
+  <g fill="#c8d2e0">
+    <rect x="40" y="166" width="10" height="10" rx="3"/>
+    <rect x="60" y="167" width="44" height="8" rx="4"/>
+    <rect x="40" y="194" width="10" height="10" rx="3"/>
+    <rect x="60" y="195" width="58" height="8" rx="4"/>
+  </g>
+  <rect x="40" y="240" width="118" height="20" rx="6" fill="#dde3ec"/>
+
+  <!-- right panel -->
+  <rect x="188" y="24" width="428" height="252" rx="12" fill="#ffffff" stroke="#e2e8f1"/>
+  <rect x="206" y="42" width="86" height="13" rx="6" fill="#2a3546"/>
+  <rect x="206" y="63" width="150" height="8" rx="4" fill="#c8d2e0"/>
+  <rect x="500" y="42" width="46" height="18" rx="6" fill="#eef2f8"/>
+  <rect x="556" y="42" width="42" height="18" rx="6" fill="#eef2f8"/>
+
+  <!-- stat cards -->
+  <g>
+    <rect x="206" y="88" width="96" height="50" rx="8" fill="#f7f9fc" stroke="#e6ebf3"/>
+    <rect x="216" y="98" width="44" height="7" rx="3.5" fill="#c8d2e0"/>
+    <rect x="216" y="112" width="26" height="14" rx="5" fill="#315fb3"/>
+
+    <rect x="312" y="88" width="96" height="50" rx="8" fill="#f7f9fc" stroke="#e6ebf3"/>
+    <rect x="322" y="98" width="44" height="7" rx="3.5" fill="#c8d2e0"/>
+    <rect x="322" y="112" width="20" height="14" rx="5" fill="#bc4044"/>
+
+    <rect x="418" y="88" width="96" height="50" rx="8" fill="#f7f9fc" stroke="#e6ebf3"/>
+    <rect x="428" y="98" width="44" height="7" rx="3.5" fill="#c8d2e0"/>
+    <rect x="428" y="112" width="32" height="14" rx="5" fill="#7d8998"/>
+
+    <rect x="524" y="88" width="74" height="50" rx="8" fill="#f7f9fc" stroke="#e6ebf3"/>
+    <rect x="534" y="98" width="36" height="7" rx="3.5" fill="#c8d2e0"/>
+    <rect x="534" y="112" width="16" height="14" rx="5" fill="#7d8998"/>
+  </g>
+
+  <!-- tab row -->
+  <rect x="206" y="152" width="40" height="9" rx="4.5" fill="#2a3546"/>
+  <rect x="206" y="166" width="40" height="2" rx="1" fill="#315fb3"/>
+  <rect x="258" y="152" width="30" height="9" rx="4.5" fill="#c8d2e0"/>
+
+  <!-- rows -->
+  <g>
+    <rect x="206" y="182" width="392" height="34" rx="8" fill="#ffffff" stroke="#e6ebf3"/>
+    <circle cx="220" cy="199" r="4" fill="#315fb3"/>
+    <rect x="232" y="188" width="180" height="8" rx="4" fill="#3a4657"/>
+    <rect x="232" y="201" width="104" height="6" rx="3" fill="#c8d2e0"/>
+    <rect x="452" y="192" width="22" height="13" rx="4" fill="#f3d9d9"/>
+    <rect x="482" y="192" width="30" height="13" rx="4" fill="#eef2f8"/>
+    <rect x="520" y="192" width="34" height="13" rx="4" fill="#eef2f8"/>
+
+    <rect x="206" y="222" width="392" height="34" rx="8" fill="#ffffff" stroke="#e6ebf3"/>
+    <circle cx="220" cy="239" r="4" fill="#7d8998"/>
+    <rect x="232" y="228" width="212" height="8" rx="4" fill="#3a4657"/>
+    <rect x="232" y="241" width="88" height="6" rx="3" fill="#c8d2e0"/>
+    <rect x="452" y="232" width="22" height="13" rx="4" fill="#eef2f8"/>
+    <rect x="482" y="232" width="30" height="13" rx="4" fill="#eef2f8"/>
+    <rect x="520" y="232" width="34" height="13" rx="4" fill="#eef2f8"/>
+  </g>
+  <rect x="206" y="264" width="120" height="6" rx="3" fill="#e2e8f1"/>
+</svg>

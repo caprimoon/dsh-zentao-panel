@@ -1,0 +1,59 @@
+{
+  "name": "dsh-zentao-panel",
+  "version": "0.9.0",
+  "description": "ZenTao worklist panel and agent tools for DeepSeek Harness: your open tasks and Bugs in the sidebar, with dry-run write-back and read-back verification.",
+  "type": "module",
+  "license": "MIT",
+  "author": "caprimoon",
+  "homepage": "https://github.com/caprimoon/dsh-zentao-panel#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/caprimoon/dsh-zentao-panel.git"
+  },
+  "bugs": {
+    "url": "https://github.com/caprimoon/dsh-zentao-panel/issues"
+  },
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "files": [
+    "index.js",
+    "client.js",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "docs",
+    "icon.svg",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "smoke": "node scripts/smoke.mjs"
+  },
+  "dsh": {
+    "manifestVersion": 1,
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-layout",
+        "@deepseek-ai/dsh-client-ui-sidebar",
+        "@deepseek-ai/dsh-client-locale"
+      ]
+    }
+  },
+  "keywords": [
+    "deepseek-harness",
+    "dsh-plugin",
+    "dsh-bundle",
+    "zentao",
+    "worklist",
+    "禅道",
+    "待办"
+  ]
+}

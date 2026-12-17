@@ -1,0 +1,108 @@
+# dsh-zentao-panel · 禅道待办
+
+给 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness)（DSH）用的禅道（ZenTao）插件：侧栏【记忆】下方多一个「禅道」入口，右侧是一块「我的未完成任务 / 未关闭 Bug」看板；同一套能力也以 **agent 工具**开放，所以模型不需要额外技能、也不需要开浏览器就能读写禅道。
+
+> 适配禅道开源版 20.x（在 20.7.1 上实测）。只依赖 Node 内置模块，无第三方运行时依赖。
+
+## 能力
+
+**面板（给人看）**
+
+- 4 张统计卡：未完成任务 / 未关闭 Bug / 剩余工时 / 逾期；侧栏入口常驻角标显示未完成条数，有逾期或今天到期时转红
+- 任务 / Bug 双页签，搜索、状态筛选、排序（优先级 / 截止 / 剩余 / 单号）
+- 行内展开详情：状态、优先级、指派、工时卡（我的 / 合计 + 进度条）、描述、多人分工三列数字表、最近动态
+- 每行三个写操作，都是「填表 → **预览计划** → 确认提交」：
+  - **开工**：按任务标题/项目关键字匹配工作区，把单子上下文填进新会话草稿（不自动发送）
+  - **完成任务**：本次消耗工时 + 备注；多人任务只结束你那一份
+  - **解决 Bug**：解决方案与解决版本取自禅道真实表单选项
+  - **加备注**：任务和 Bug 都支持
+- 打开时每 5 分钟自动刷新，并标出上次查看之后新指派给你的单子
+- 首次打开、或账号被拒时，直接显示**连接表单**（地址 / 账号 / 密码），不用去别的页面找
+
+**Agent 工具（给模型用）**
+
+| 工具 | 作用 |
+| --- | --- |
+| `zentao_worklist` | 我的未完成任务与未关闭 Bug（表格，含状态、优先级、项目、剩余、逾期） |
+| `zentao_detail` | 单条任务 / Bug 详情（描述、工时、多人分工、最近动态） |
+| `zentao_finish_task` | 完成任务，默认 dry-run，`confirm: true` 才写 |
+| `zentao_comment` | 加备注，同上 |
+| `zentao_resolve_bug` | 解决 Bug，默认返回可用解决方案，`confirm: true` 才写 |
+
+工具和面板共用同一份配置与同一套代码，所以两边的行为、校验、回读校验完全一致。
+
+## 安装
+
+**方式一：本地目录安装（当前最稳）**
+
+```bash
+git clone https://github.com/caprimoon/dsh-zentao-panel.git
+```
+
+然后在 DSH 的 **插件** 页面 →「添加插件」→ 选择这个目录；或用插件管理工具执行 `install_bundle`，target 传该目录的绝对路径。装好即生效，无需重启。
+
+**方式二：从插件市场索引**
+
+如果你的 DSH 配置了插件市场索引，可直接从索引里安装（见下方「索引」一节）。
+
+## 配置
+
+首次点开侧栏「禅道」会直接看到连接表单，填三项即可：
+
+| 字段 | 说明 |
+| --- | --- |
+| 禅道地址 | 例如 `http://your-zentao-host/zentao` |
+| 账号 / 密码 | 你自己的禅道账号；密码存进 DSH 的系统凭证（`credentials`），不写进配置文件 |
+| 开工工作区映射 | 可选。「关键字 → 工作区文件夹名」列表，例如 `森兰 → my-web-project`；命中关键字就把新会话开在那个工作区，未命中用默认工作区（留空则用当前工作区） |
+
+配置存放位置：
+
+- 地址 / 账号 / 工作区映射：`<profile>/.zentao-panel/settings.json`（删掉即恢复默认；`requests.log` 只记写操作与错误，方便排错）
+- 密码：DSH 系统凭证 `ZENTAO_PASSWORD`
+- 环境变量优先级最高：`ZENTAO_BASE_URL` / `ZENTAO_ACCOUNT` / `ZENTAO_PASSWORD`
+
+## 安全边界
+
+- **写操作默认 dry-run**：面板里先出计划再确认；工具必须显式传 `confirm: true`。
+- **提交以回读为准**：完成任务查「你的分工=done 且已耗 ≥ 原值+本次工时」，解决 Bug 查 `status=resolved` 且 `resolution` 一致，加备注只在**提交后新出现的动态**里找这段文字——不信接口返回的 `success`。
+- 状态守卫：已完成的任务不能重复完成；非「激活」状态的 Bug 不能解决；「重复Bug」必须填被重复的单号。
+- 写回走的是**禅道页面同款表单接口**（`task-finish-*` / `bug-resolve-*` / `action-comment-*`），与在浏览器里点按钮等价，不碰数据库。
+
+## 已知限制
+
+- **开工工作区匹配依赖 DSH 的工作区注册表**：只有 DSH 里已存在的工作区才能切过去；映射里写了不存在的目录会在设置页标「未找到」，开工时回落到默认工作区。
+- 禅道 20.x 的「解决 Bug」表单是 zui picker 渲染的，选项是从表单 HTML 里解析的；不同版本若改了字段名，需要跟着调 `parsePickerItems`。
+- 目前只支持「解决 Bug」，**关闭 / 激活 / 指派** 还没做。
+- 写操作的可用性取决于你账号在禅道里的权限（没有权限时表单打不开，会明确报错而不是静默失败）。
+
+## 开发
+
+```bash
+# 冒烟测试：不安装插件，用假 ctx 驱动 Host 半
+node scripts/smoke.mjs
+
+# 想跑全量在线用例，放一份 scripts/.smoke.local.json（不入库）
+# { "baseUrl": "http://...", "account": "...", "password": "..." }
+# 或者设 ZENTAO_ACCOUNT / ZENTAO_PASSWORD 环境变量
+```
+
+`scripts/smoke.mjs` 覆盖：取数、详情、设置读写与校验、写回 dry-run、Bug 解决选项解析、工具 `execute`/`render`、以及「未配置时返回 401 + `code=zentao-not-configured`」这条首启路径。
+
+目录结构：
+
+```
+index.js          Host 半：取数、写回、HTTP 路由、agent 工具
+client.js         Client 半：侧栏入口、看板、写回表单、设置页
+cordis.patch.yml  组合包补丁（插入 zentao-panel 行）
+locale/            插件页显示用的中英文元信息
+docs/              插件详情页用的预览图
+icon.svg          插件图标
+```
+
+## 索引
+
+本插件收录在 <https://caprimoon.github.io/dsh-plugin-index/>（索引仓库：<https://github.com/caprimoon/dsh-plugin-index>）。
+
+## License
+
+MIT
