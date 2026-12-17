@@ -58,7 +58,16 @@ const run = (command, args, options = {}) => {
     log('    (dry-run: 已跳过)')
     return ''
   }
-  return execFileSync(command, args, { cwd: options.cwd ?? PLUGIN_ROOT, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim()
+  try {
+    return execFileSync(command, args, {
+      cwd: options.cwd ?? PLUGIN_ROOT,
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'pipe'],
+    }).trim()
+  } catch (error) {
+    const detail = `${error.stderr ?? ''}${error.stdout ?? ''}`.trim()
+    fail(`命令失败：${command} ${args.join(' ')}\n${detail.split('\n').slice(-12).join('\n')}`)
+  }
 }
 
 const git = (args, options = {}) => run('git', args, options)
@@ -134,8 +143,8 @@ step(3, '提交并推送插件仓库')
 git(['add', '-A'])
 const shortStat = git(['diff', '--cached', '--stat'], { mutating: false })
 if (shortStat.length === 0) log('  没有文件变化，仅提交版本号')
-git(['commit', '-m', `release: v${nextVersion}`], { mutating: false })
-git(['tag', '-a', `v${nextVersion}`, '-m', `v${nextVersion}`], { mutating: false })
+git(['commit', '-m', `release: v${nextVersion}`])
+git(['tag', '-a', `v${nextVersion}`, '-m', `v${nextVersion}`])
 const newSha = dryRun
   ? '<dry-run-sha>'
   : git(['rev-parse', 'HEAD'], { mutating: false })
