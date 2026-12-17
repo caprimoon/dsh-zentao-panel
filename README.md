@@ -86,6 +86,31 @@ node scripts/smoke.mjs
 # 或者设 ZENTAO_ACCOUNT / ZENTAO_PASSWORD 环境变量
 ```
 
+### 发布新版本
+
+一条命令走完「升版本 → 冒烟 → 提交打 tag → 推送 → 同步插件索引 → 等 Pages 生效」：
+
+```bash
+node scripts/release.mjs patch        # 0.9.0 → 0.9.1
+node scripts/release.mjs minor        # 0.9.0 → 0.10.0
+node scripts/release.mjs 1.0.0        # 指定版本
+node scripts/release.mjs patch --dry-run   # 只打印计划，不写不推
+```
+
+它会做这几件事，任何一步失败都立即中止、不会留下半成品：
+
+1. 检查工作区干净（否则中止）、算出新版本号
+2. 跑 `scripts/smoke.mjs`（没配凭证时会跳过在线用例并明确提示）
+3. 提交、打 `vX.Y.Z` tag、推送插件仓库
+4. 把索引仓库 `build-index.mjs` 里本插件的 `version` / `publishTimestamp` / `commit` 指向新提交
+5. 用官方校验器重新生成索引（`ELECTRON_RUN_AS_NODE` + `parseMarketIndex`），并**校验索引里的 commit 就是本次的 commit**，不一致就中止
+6. 提交并推送索引仓库
+7. 轮询站点，确认线上索引已指向新版本
+
+其他参数：`--index <path>`（索引仓库路径，默认 `../dsh-plugin-index`）、`--electron <path>`、`--skip-smoke`、`--no-push`、`--allow-dirty`。
+
+> 索引是 git 源 + 固定 commit，所以**必须**同步，否则市场里装到的还是旧版本。这个脚本就是为了避免漏掉这一步。
+
 `scripts/smoke.mjs` 覆盖：取数、详情、设置读写与校验、写回 dry-run、Bug 解决选项解析、工具 `execute`/`render`、以及「未配置时返回 401 + `code=zentao-not-configured`」这条首启路径。
 
 目录结构：
