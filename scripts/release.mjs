@@ -150,7 +150,7 @@ const newSha = dryRun
   : git(['rev-parse', 'HEAD'], { mutating: false })
 const commitTimestamp = dryRun ? Math.floor(Date.now() / 1000) : Number(git(['log', '-1', '--format=%ct'], { mutating: false }))
 if (noPush) {
-  log(`  (未推送) 本地 commit ${newSha.slice(0, 7)}，tag v${nextVersion}`)
+  log(`  (未推送) 本地 commit ${dryRun ? '<dry-run>' : newSha.slice(0, 7)}，tag v${nextVersion}`)
 } else {
   git(['push', 'origin', 'HEAD', '--follow-tags'])
   log(`  已推送 commit ${newSha.slice(0, 7)} + tag v${nextVersion}`)
@@ -178,8 +178,11 @@ const bumpField = (label, pattern, replacement) => {
   block = block.replace(pattern, replacement)
 }
 bumpField('version', /(version: ')[^']+(')/, `$1${nextVersion}$2`)
-bumpField('publishTimestamp', /(publishTimestamp: )\d+/, `$1${commitTimestamp}`)
 bumpField('commit', /(commit: ')[0-9a-f]+(')/, `$1${newSha}$2`)
+// publishTimestamp 引用顶部的 zentaoPanelTs 常量（已在上一段更新），这里只确认它没被改成字面量
+if (!block.includes('publishTimestamp: zentaoPanelTs')) {
+  fail('条目里的 publishTimestamp 没有引用 zentaoPanelTs 常量，请手动确认')
+}
 build = build.slice(0, blockStart) + block + build.slice(blockEnd)
 if (dryRun) {
   // dry-run 必须零副作用：只把会变的字段打出来
