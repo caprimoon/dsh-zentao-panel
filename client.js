@@ -94,10 +94,57 @@ window.__ModuleLoader__.load({
     }
 
     /**
+     * 单个关键字是否命中。
+     *
+     * 一个关键字里可以用 `+` 连接多个词，表示**必须同时出现**：
+     * `东浩+大屏` 只匹配「【东浩智创】大屏」，不会把其它东浩项目一起吞掉。
+     * 逗号分隔的多个关键字之间仍是「任选其一」（OR）。
+     * 关键字本身带加号（`c++`、`1+1`）时按整串字面匹配，不会被拆成单字。
+     */
+    function keywordMatches(keyword, haystack) {
+      const raw = String(keyword ?? '')
+        .toLowerCase()
+        .trim()
+      if (raw.length === 0) return false
+      const parts = raw
+        .split(/[+＋]/)
+        .map((part) => part.trim())
+        .filter((part) => part.length > 0)
+      // 没有 +：普通包含；有单个字片段（c++、1+1 这种关键字本身带加号）：按整串字面匹配
+      if (parts.length <= 1 || parts.some((part) => part.length < 2)) return haystack.includes(raw)
+      return parts.every((part) => haystack.includes(part))
+    }
+
+    /** 这一行的任一关键字命中即算命中。 */
+    function ruleMatches(rule, haystack) {
+      const list = rule !== null && rule !== undefined && Array.isArray(rule.keywords) ? rule.keywords : []
+      return list.some((keyword) => keywordMatches(keyword, haystack))
+    }
+
+    /**
+     * 把第 from 行搬到第 to 行。映射是「按顺序先中先得」，所以顺序本身就是优先级。
+     * 越界或原地不动时原样返回，调用方不必先做校验。
+     */
+    function reorderRows(rows, from, to) {
+      if (!Array.isArray(rows)) return rows
+      if (from === to || from < 0 || to < 0 || from >= rows.length || to >= rows.length) return rows
+      const next = [...rows]
+      const [moved] = next.splice(from, 1)
+      next.splice(to, 0, moved)
+      return next
+    }
+
+    /** 映射行的稳定键：拖拽重排时 React 移动节点而不是重建，别用 index 当 key。 */
+    function rowKey() {
+      return `r${Math.random().toString(36).slice(2, 9)}`
+    }
+
+    /**
      * 决定开工落在哪个工作区。
      *
      * 关键字一旦命中就**锁定这条规则**：对应工作区不存在时直接回落默认工作区，
      * 不再往下试别的关键字 —— 否则前一个项目找不到会一路漏到后面无关的项目上。
+     * 需要「几条同时满足」时，把词用 `+` 写进同一个关键字（`东浩+大屏`）。
      *
      * 返回 { status: 'matched' | 'missing' | 'none', folder, workspaceId, fallback }
      */
@@ -110,11 +157,9 @@ window.__ModuleLoader__.load({
       let wanted = ''
       if (haystack.length > 0) {
         for (const rule of rules) {
-          const keywords = Array.isArray(rule.keywords) ? rule.keywords : []
-          if (keywords.some((keyword) => haystack.includes(String(keyword).toLowerCase()))) {
-            wanted = String(rule.folder || '')
-            break
-          }
+          if (!ruleMatches(rule, haystack)) continue
+          wanted = String(rule.folder || '')
+          break
         }
         if (wanted.length === 0) {
           // 标题里直接写了工作区目录名的情况
@@ -291,7 +336,7 @@ window.__ModuleLoader__.load({
       setMapping: '开工工作区映射',
       setDefaultWs: '默认开工工作区（留空 = 当前工作区）',
       setDefaultWsPlaceholder: '例如 my-web-project',
-      setMappingHint: '任务标题、项目或产品名里出现关键字，就切到对应工作区开新会话；都没命中就用当前工作区。按顺序先中先得。',
+      setMappingHint: '任务标题、项目或产品名里出现关键字，就切到对应工作区开新会话；都没命中就用当前工作区。逗号分隔的关键字任一命中即可；要几个词同时出现才算命中，用 + 连成一个关键字（如「东浩+大屏」）。按顺序先中先得，所以更具体的行放前面。',
       setMappingEmpty: '还没有映射，点「添加一条」开始',
       setWorkspaceCount: '本机已识别工作区：',
       setNotFound: '未找到',
@@ -300,6 +345,7 @@ window.__ModuleLoader__.load({
       setFolder: '工作区文件夹名',
       setAddRow: '添加一条',
       setRemove: '删除这条',
+      setReorder: '拖动排序（也可聚焦后按 ↑ ↓），越靠前越先命中，改完记得点保存',
       setRestoreDefault: '恢复默认映射',
       setFile: '配置文件',
       setEnvHint: '也可以用环境变量 ZENTAO_BASE_URL / ZENTAO_ACCOUNT / ZENTAO_PASSWORD 覆盖，环境变量优先级更高。',
@@ -432,7 +478,7 @@ window.__ModuleLoader__.load({
       setMapping: 'Start workspace mapping',
       setDefaultWs: 'Default workspace for Start (blank = current workspace)',
       setDefaultWsPlaceholder: 'e.g. my-web-project',
-      setMappingHint: 'When a keyword appears in the task title, project or product, Start opens the mapped workspace; otherwise the current workspace is used. First match wins.',
+      setMappingHint: 'When a keyword appears in the task title, project or product, Start opens the mapped workspace; otherwise the current workspace is used. Comma-separated keywords match any one; join words with + when all must appear (e.g. "acme+dashboard"). First match wins, so keep the more specific rows first.',
       setMappingEmpty: 'No mappings yet — use Add row',
       setWorkspaceCount: 'Workspaces found on this machine:',
       setNotFound: 'not found',
@@ -441,6 +487,7 @@ window.__ModuleLoader__.load({
       setFolder: 'Workspace folder',
       setAddRow: 'Add row',
       setRemove: 'Remove row',
+      setReorder: 'Drag to reorder (or focus and press ↑ / ↓); earlier rows match first, then save',
       setRestoreDefault: 'Restore defaults',
       setFile: 'Settings file',
       setEnvHint: 'ZENTAO_BASE_URL / ZENTAO_ACCOUNT / ZENTAO_PASSWORD environment variables also work and take precedence.',
@@ -1364,15 +1411,21 @@ window.__ModuleLoader__.load({
       const [phase, setPhase] = React.useState('idle')
       const [message, setMessage] = React.useState('')
       const [error, setError] = React.useState('')
+      /** 正在拖的行 / 当前悬停到的行（用于插入位置高亮） */
+      const [dragAt, setDragAt] = React.useState(null)
+      const [overAt, setOverAt] = React.useState(null)
 
       React.useEffect(() => {
         if (settings === null) return
+        setDragAt(null)
+        setOverAt(null)
         setDraft({
           baseUrl: settings.baseUrl || '',
           account: settings.account || '',
           password: '',
           defaultWorkspace: settings.defaultWorkspace || '',
           workspaces: (settings.workspaces || []).map((row) => ({
+            _k: rowKey(),
             keywords: (row.keywords || []).join('，'),
             folder: row.folder || '',
           })),
@@ -1400,9 +1453,22 @@ window.__ModuleLoader__.load({
           workspaces: current.workspaces.map((row, at) => (at === index ? { ...row, ...changes } : row)),
         }))
       const addRow = () =>
-        setDraft((current) => ({ ...current, workspaces: [...current.workspaces, { keywords: '', folder: '' }] }))
+        setDraft((current) => ({
+          ...current,
+          workspaces: [...current.workspaces, { _k: rowKey(), keywords: '', folder: '' }],
+        }))
       const removeRow = (index) =>
         setDraft((current) => ({ ...current, workspaces: current.workspaces.filter((_, at) => at !== index) }))
+      /** 把第 from 行搬到第 to 行：映射按顺序先中先得，顺序本身就是优先级。 */
+      const moveRow = (from, to) =>
+        setDraft((current) => {
+          const next = reorderRows(current.workspaces, from, to)
+          return next === current.workspaces ? current : { ...current, workspaces: next }
+        })
+      const endDrag = () => {
+        setDragAt(null)
+        setOverAt(null)
+      }
 
       const save = async () => {
         setError('')
@@ -1490,7 +1556,11 @@ window.__ModuleLoader__.load({
         const defaults = settings.defaults && Array.isArray(settings.defaults.workspaces) ? settings.defaults.workspaces : []
         patch({
           defaultWorkspace: (settings.defaults && settings.defaults.defaultWorkspace) || '',
-          workspaces: defaults.map((row) => ({ keywords: (row.keywords || []).join('，'), folder: row.folder || '' })),
+          workspaces: defaults.map((row) => ({
+            _k: rowKey(),
+            keywords: (row.keywords || []).join('，'),
+            folder: row.folder || '',
+          })),
         })
       }
 
@@ -1603,13 +1673,87 @@ window.__ModuleLoader__.load({
           ),
           h(
             'div',
-            { className: 'ztp-map-list' },
+            {
+              className: 'ztp-map-list',
+              // 行间 6px 间隙也要能接住 drop，否则拖到缝里松手什么都不发生
+              onDragOver: (event) => {
+                if (dragAt === null) return
+                event.preventDefault()
+                if (event.dataTransfer) event.dataTransfer.dropEffect = 'move'
+              },
+              onDrop: (event) => {
+                if (dragAt === null) return
+                event.preventDefault()
+                if (overAt !== null) moveRow(dragAt, overAt)
+                endDrag()
+              },
+            },
             draft.workspaces.length === 0
               ? h('p', { className: 'ztp-note' }, t('setMappingEmpty'))
-              : draft.workspaces.map((row, index) =>
-                  h(
+              : draft.workspaces.map((row, index) => {
+                  // 向上拖画上边线、向下拖画下边线：和 moveRow 的落点一致
+                  const direction =
+                    dragAt === null || overAt !== index || dragAt === index ? undefined : dragAt < index ? 'after' : 'before'
+                  return h(
                     'div',
-                    { className: 'ztp-map-row', key: index },
+                    {
+                      className: 'ztp-map-row',
+                      key: row._k,
+                      'data-drag': dragAt === index ? 'true' : undefined,
+                      'data-over': overAt === index && dragAt !== null && dragAt !== index ? 'true' : undefined,
+                      'data-dir': direction,
+                      onDragOver: (event) => {
+                        if (dragAt === null) return
+                        event.preventDefault()
+                        if (event.dataTransfer) event.dataTransfer.dropEffect = 'move'
+                        if (overAt !== index) setOverAt(index)
+                      },
+                      onDrop: (event) => {
+                        if (dragAt === null) return
+                        event.preventDefault()
+                        event.stopPropagation()
+                        moveRow(dragAt, index)
+                        endDrag()
+                      },
+                    },
+                    h(
+                      'span',
+                      {
+                        className: 'ztp-map-grip',
+                        role: 'button',
+                        tabIndex: 0,
+                        draggable: true,
+                        title: t('setReorder'),
+                        'aria-label': `${t('setReorder')} ${index + 1}`,
+                        onDragStart: (event) => {
+                          setDragAt(index)
+                          if (event.dataTransfer) {
+                            event.dataTransfer.effectAllowed = 'move'
+                            try {
+                              event.dataTransfer.setData('text/plain', String(index))
+                            } catch {
+                              /* 个别环境里 dataTransfer 只读，拖拽本身仍可用 */
+                            }
+                          }
+                        },
+                        onDragEnd: endDrag,
+                        // 键盘也能调顺序：聚焦把手后按 ↑ / ↓
+                        onKeyDown: (event) => {
+                          if (event.key === 'ArrowUp') {
+                            event.preventDefault()
+                            moveRow(index, index - 1)
+                          } else if (event.key === 'ArrowDown') {
+                            event.preventDefault()
+                            moveRow(index, index + 1)
+                          } else if (event.key === ' ' || event.key === 'Enter') {
+                            // 这个把手没有「激活」动作，别让空格把设置页滚走
+                            event.preventDefault()
+                          }
+                        },
+                      },
+                      '⠿',
+                    ),
+                    h('span', { className: 'ztp-map-index', 'aria-hidden': 'true' }, String(index + 1)),
                     h('input', {
                       type: 'text',
                       value: row.keywords,
@@ -1639,8 +1783,8 @@ window.__ModuleLoader__.load({
                       },
                       '×',
                     ),
-                  ),
-                ),
+                  )
+                }),
           ),
           h(
             'div',
@@ -2609,9 +2753,31 @@ window.__ModuleLoader__.load({
 .ztp-set-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 10px 14px; }
 .ztp-set-actions { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
 .ztp-map-list { display: flex; flex-direction: column; gap: 6px; }
-.ztp-map-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.ztp-map-row {
+  display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
+  border-radius: 8px; transition: background-color .12s ease, box-shadow .12s ease;
+}
+.ztp-map-row[data-drag="true"] { opacity: .45; }
+.ztp-map-row[data-over="true"] {
+  background: color-mix(in srgb, var(--ztp-ink) 6%, transparent);
+}
+.ztp-map-row[data-dir="before"] { box-shadow: inset 0 2px 0 var(--ztp-ink); }
+.ztp-map-row[data-dir="after"] { box-shadow: inset 0 -2px 0 var(--ztp-ink); }
+.ztp-map-grip {
+  flex: none; display: inline-flex; align-items: center; justify-content: center;
+  width: 14px; height: 26px; border-radius: 5px; cursor: grab;
+  color: var(--ztp-muted); font-size: 14px; line-height: 1;
+  user-select: none; -webkit-user-select: none;
+}
+.ztp-map-grip:hover { color: var(--ztp-ink); background: color-mix(in srgb, var(--ztp-ink) 8%, transparent); }
+.ztp-map-grip:active { cursor: grabbing; }
+.ztp-map-grip:focus-visible { outline: 2px solid var(--ztp-ink); outline-offset: 1px; }
+.ztp-map-index {
+  flex: none; min-width: 12px; text-align: right;
+  color: var(--ztp-muted); font-size: 10.5px; font-variant-numeric: tabular-nums;
+}
 .ztp-map-row input {
-  flex: 1 1 150px; min-width: 0; padding: 5px 8px;
+  flex: 1 1 120px; min-width: 0; padding: 5px 8px;
   border: 1px solid var(--ztp-line-strong); border-radius: 7px;
   background: var(--ztp-surface); color: var(--ztp-ink); font: inherit; font-size: 12.5px;
 }
