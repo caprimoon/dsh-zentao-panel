@@ -31,6 +31,33 @@
 
 工具和面板共用同一份配置与同一套代码，所以两边的行为、校验、回读校验完全一致。
 
+## 取数方式：纯 HTTP，不用浏览器
+
+整个插件（面板、agent 工具、命令行）都只走禅道页面自己的接口，**不经过 chrome-devtools / 无头浏览器**，也不需要 Chrome 开着：
+
+| 用途 | 接口 |
+| --- | --- |
+| 登录 | `GET /user-refreshRandom.html` → `POST /user-login.html`（`password = md5(md5(明文) + rand)`，cookie 会话自己维护） |
+| 我的列表 | `GET /my-work-task-assignedTo--id_desc-<recTotal>-<recPerPage>-<pageID>.json`、`/my-work-bug-assignedTo-...json` |
+| 任务详情 | `GET /task-view-<id>.json`（描述、多人分工、附件、动态、执行名） |
+| Bug 详情 | `GET /bug-view-<id>.json`（复现步骤、解决方案、动态） |
+
+两个容易踩的坑：
+
+- **列表分页只认 path-info 段**。`?pageID=2` 会被禅道忽略、永远回第 1 页——0.10.0 就是这样只拿到前 20 条，面板比禅道少算。现在按 `--id_desc-0-<PAGE_SIZE>-<pageID>.json` 取，并拿 `pager.recTotal` 与实际行数对账（不一致会在工具输出里提示）。
+- 列表 `.json` 是「外层 JSON 里塞了一段字符串形式的 JSON」，要 `JSON.parse` 两次。
+
+命令行工具（只用 Python 标准库，不用装依赖，便于排查「到底该显示几条」）：
+
+```bash
+python scripts/zentao.py list              # 未完成任务 + 未关闭 Bug，自动翻页取全
+python scripts/zentao.py list --json       # 原始 JSON，方便和禅道页面核对
+python scripts/zentao.py show task 2563    # 任务详情
+python scripts/zentao.py show bug 1717     # Bug 详情
+```
+
+它读同一份配置（环境变量 → `~/.dsh/.zentao-panel/settings.json` → 宿主凭证里的 `ZENTAO_PASSWORD`），只读不写。
+
 ## 安装
 
 **方式一：本地目录安装（当前最稳）**
@@ -118,6 +145,7 @@ node scripts/release.mjs patch --dry-run   # 只打印计划，不写不推
 ```
 index.js          Host 半：取数、写回、HTTP 路由、agent 工具
 client.js         Client 半：侧栏入口、看板、写回表单、设置页
+scripts/zentao.py 命令行取数（纯 Python 标准库，只读）
 cordis.patch.yml  组合包补丁（插入 zentao-panel 行）
 locale/            插件页显示用的中英文元信息
 docs/              插件详情页用的预览图

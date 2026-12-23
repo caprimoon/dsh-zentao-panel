@@ -4,7 +4,9 @@
  * 取数路径（都是禅道页面自己的 .json 视图，字段最全）：
  *   1. GET  /user-refreshRandom.html  取登录随机数
  *   2. POST /user-login.html          表单登录（password = md5(md5(pwd) + rand)）
- *   3. GET  /my-work-<task|bug>-assignedTo.json   页面 .json 视图，带 pager / todoCount / users
+ *   3. GET  /my-work-<task|bug>-assignedTo--id_desc-<recTotal>-<recPerPage>-<pageID>.json
+ *      列表 .json 视图，带 pager / todoCount / users。分页只认 path-info 段，
+ *      `?pageID=2` 会被禅道忽略（永远回第 1 页），必须走路径参数。
  *   4. GET  /task-view-<id>.json、/bug-view-<id>.json   详情与动态
  *
  * 对外只暴露给 Web 面板的两条只读路由，不写任何禅道数据。
@@ -34,7 +36,9 @@ const PASSWORD_REF = 'ZENTAO_PASSWORD'
 const DEFAULT_WORKSPACES = []
 const REQUEST_TIMEOUT_MS = 20_000
 const WORKLIST_TTL_MS = 30_000
-const MAX_PAGES = 20
+/** 一次把一页拉满，绝大多数账号一次请求就取全；超出时再按 pageID 翻页。 */
+const PAGE_SIZE = 100
+const MAX_PAGES = 50
 const USER_AGENT =
   'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Safari/537.36'
 
@@ -917,6 +921,9 @@ function formatDetail(type, detail) {
     }
   }
   if (detail.description) lines.push('', '描述：', detail.description.slice(0, 1500))
+  if (Array.isArray(detail.files) && detail.files.length > 0) {
+    lines.push('', `附件：${detail.files.map((file) => `${file.name}${file.size > 0 ? `（${Math.round(file.size / 1024)}KB）` : ''}`).join('、')}`)
+  }
   if (Array.isArray(detail.actions) && detail.actions.length > 0) {
     lines.push('', '最近动态：')
     for (const action of detail.actions.slice(0, 6)) {
@@ -1326,9 +1333,14 @@ async function login(settings) {
   return client
 }
 
+/**
+ * 列表分页：禅道只认 path-info 段（`?pageID=` 会被忽略，永远回第 1 页）。
+ * 段序：browseType / orderBy / recTotal / recPerPage / pageID，空值用 `--` 占位。
+ */
 async function fetchWorklistPage(client, module, page) {
-  const query = page > 1 ? `?pageID=${page}` : ''
-  const response = await client.request(`/my-work-${module}-assignedTo.json${query}`)
+  const response = await client.request(
+    `/my-work-${module}-assignedTo--id_desc-0-${PAGE_SIZE}-${page}.json`,
+  )
   let outer
   try {
     outer = JSON.parse(response.text)
@@ -1368,6 +1380,8 @@ async function collect(client, module, key) {
   const seen = new Set()
   let users = {}
   let todoCount = null
+  /** 禅道自己报的总条数，用来发现「取漏了」。 */
+  let expected = 0
   let page = 1
   let pageTotal = 1
   while (page <= pageTotal && page <= MAX_PAGES) {
@@ -1385,12 +1399,14 @@ async function collect(client, module, key) {
     }
     if (todoCount === null && result.data.todoCount) todoCount = result.data.todoCount
     if (result.data.users && typeof result.data.users === 'object') users = { ...users, ...result.data.users }
-    const total = Number(result.data.pager && result.data.pager.pageTotal) || 1
+    const pager = result.data.pager !== null && typeof result.data.pager === 'object' ? result.data.pager : {}
+    if (num(pager.recTotal) > expected) expected = num(pager.recTotal)
+    const total = num(pager.pageTotal) || 1
     if (total > pageTotal) pageTotal = total
     if (added === 0) break
     page += 1
   }
-  return { rows, users, todoCount }
+  return { rows, users, todoCount, expected: expected > 0 ? expected : rows.length }
 }
 
 /* ------------------------------ 归一化 ------------------------------ */
@@ -1521,8 +1537,12 @@ function compose(settings, taskPage, bugPage) {
       bugs: `${settings.baseUrl}/my-work-bug-assignedTo.html`,
     },
     totals: {
-      tasks: taskPage.todoCount ? num(taskPage.todoCount.task) : tasks.length,
-      bugs: bugPage.todoCount ? num(bugPage.todoCount.bug) : bugs.length,
+      // 与面板实际列出的行数同口径；expected 是禅道 pager 报的总数，正常应相等，
+      // 不相等就说明还有页面没取到（分页 / 权限变化），可以直接看出来而不是静默少算。
+      tasks: tasks.length,
+      bugs: bugs.length,
+      expectedTasks: num(taskPage.expected) || tasks.length,
+      expectedBugs: num(bugPage.expected) || bugs.length,
     },
     status: { tasks: taskStatus, bugs: bugStatus },
     stats: {
@@ -1568,6 +1588,8 @@ function recentActions(actions, limit = 6) {
 function composeTaskDetail(settings, id, data) {
   const task = data && typeof data.task === 'object' && data.task !== null ? data.task : {}
   const users = data && typeof data.users === 'object' && data.users !== null ? data.users : {}
+  // task-view.json 里没有 projectName/executionName，执行对象才有 name；拿它兜底
+  const exec = data && typeof data.execution === 'object' && data.execution !== null ? data.execution : {}
   const rawTeam = task.team
   const team = Array.isArray(rawTeam)
     ? rawTeam
@@ -1589,9 +1611,13 @@ function composeTaskDetail(settings, id, data) {
     left: num(task.left),
     deadline: deadlineOf(task),
     assignee: nameOf(users, task.assignedTo),
-    project: String(task.projectName ?? ''),
-    execution: String(task.executionName ?? ''),
+    project: String(task.projectName ?? exec.projectName ?? ''),
+    execution: String(task.executionName ?? exec.name ?? ''),
     description: stripTags(task.desc).slice(0, 4000),
+    /** 附件只给名字和大小，够判断「要不要去看原件」。 */
+    files: (Array.isArray(task.files) ? task.files : [])
+      .filter((file) => file !== null && typeof file === 'object')
+      .map((file) => ({ name: String(file.title ?? file.name ?? ''), size: num(file.size) })),
     team: team
       .filter((member) => member !== null && typeof member === 'object')
       .map((member) => ({

@@ -128,6 +128,16 @@ const data = list.body
 console.log('account:', data.account, '/', data.realname)
 console.log('counts: tasks', data.tasks.length, 'bugs', data.bugs.length)
 console.log('status:', data.status, 'stats:', data.stats)
+// 回归守卫：0.10.0 用 `?pageID=` 翻页，禅道忽略该参数 → 只拿到第一页 20 条，
+// 面板就永远少算。这里用 pager 的 recTotal 对比实际行数，取漏一条都算失败。
+if (data.totals.expectedTasks !== data.tasks.length || data.totals.expectedBugs !== data.bugs.length) {
+  console.log(
+    `PAGING FAIL: pager 报 tasks=${data.totals.expectedTasks} bugs=${data.totals.expectedBugs}，实际取到 tasks=${data.tasks.length} bugs=${data.bugs.length}`,
+  )
+  process.exitCode = 1
+} else {
+  console.log('paging ok: pager recTotal 与实际条数一致（tasks', data.totals.expectedTasks, '/ bugs', data.totals.expectedBugs, '）')
+}
 
 /* ---------------- 设置 ---------------- */
 
@@ -202,7 +212,8 @@ console.log('comment empty rejected:', bad.status, bad.body.error)
 
 /* ---------------- Bug 解决（只做 dry-run，绝不真解决） ---------------- */
 
-const bug = data.bugs[0]
+// 挑一条「激活」状态的 Bug 做解决流程校验；已解决/已关闭的拿不到解决表单（会 409）
+const bug = data.bugs.find((item) => item.status === 'active') ?? data.bugs[0]
 if (bug !== undefined) {
   const form = await getJson('/api/zentao-panel/bug-resolve-form', `/api/zentao-panel/bug-resolve-form?id=${bug.id}`)
   assertOk('resolve form', form)
@@ -258,17 +269,17 @@ if (worklistTool !== undefined) {
   console.log('... lines:', text.split('\n').length)
 
   const detailTool = tool('zentao_detail')
-  const detailValue = await detailTool.execute({ type: 'bug', id: data.bugs[0]?.id ?? '1736' }, {})
+  const detailValue = await detailTool.execute({ type: 'bug', id: bug.id ?? '1736' }, {})
   console.log('--- zentao_detail (bug) ---')
   console.log(render(detailTool, { type: 'bug' }, detailValue).split('\n').slice(0, 4).join('\n'))
 
   const resolveTool = tool('zentao_resolve_bug')
-  const planValue = await resolveTool.execute({ id: data.bugs[0]?.id, resolution: 'fixed' }, {})
+  const planValue = await resolveTool.execute({ id: bug.id, resolution: 'fixed' }, {})
   console.log('--- zentao_resolve_bug (dry-run via tool) ---')
   console.log(render(resolveTool, {}, planValue))
 
   try {
-    await resolveTool.execute({ id: data.bugs[0]?.id, resolution: 'nope' }, {})
+    await resolveTool.execute({ id: bug.id, resolution: 'nope' }, {})
     console.log('tool bad resolution: NOT REJECTED')
     process.exitCode = 1
   } catch (failure) {
