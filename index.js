@@ -4,7 +4,7 @@
  * 取数路径（都是禅道页面自己的 .json 视图，字段最全）：
  *   1. GET  /user-refreshRandom.html  取登录随机数
  *   2. POST /user-login.html          表单登录（password = md5(md5(pwd) + rand)）
- *   3. GET  /my-work-<task|bug>-assignedTo--id_desc-<recTotal>-<recPerPage>-<pageID>.json
+ *   3. GET  /my-work-<task|bug>-assignedTo-0-id_desc-<recTotal>-<recPerPage>-<pageID>.json
  *      列表 .json 视图，带 pager / todoCount / users。分页只认 path-info 段，
  *      `?pageID=2` 会被禅道忽略（永远回第 1 页），必须走路径参数。
  *   4. GET  /task-view-<id>.json、/bug-view-<id>.json   详情与动态
@@ -1335,12 +1335,10 @@ async function login(settings) {
 
 /**
  * 列表分页：禅道只认 path-info 段（`?pageID=` 会被忽略，永远回第 1 页）。
- * 段序：browseType / orderBy / recTotal / recPerPage / pageID，空值用 `--` 占位。
+ * 段序：type / param / orderBy / recTotal / recPerPage / pageID。
  */
 async function fetchWorklistPage(client, module, page) {
-  const response = await client.request(
-    `/my-work-${module}-assignedTo--id_desc-0-${PAGE_SIZE}-${page}.json`,
-  )
+  const response = await client.request(worklistPath(module, page))
   let outer
   try {
     outer = JSON.parse(response.text)
@@ -1355,6 +1353,18 @@ async function fetchWorklistPage(client, module, page) {
   } catch {
     return { expired: true }
   }
+}
+
+/**
+ * Build the path-info form of my/task and my/bug.  `param` is a real
+ * positional argument and must be `0`, not an empty path segment.  Some
+ * ZenTao versions accept the latter for tasks but return an empty Bug list.
+ */
+export function worklistPath(module, page, pageSize = PAGE_SIZE) {
+  if (module !== 'task' && module !== 'bug') throw new TypeError(`unsupported worklist module: ${module}`)
+  if (!Number.isInteger(page) || page < 1) throw new TypeError(`invalid worklist page: ${page}`)
+  if (!Number.isInteger(pageSize) || pageSize < 1) throw new TypeError(`invalid worklist page size: ${pageSize}`)
+  return `/my-work-${module}-assignedTo-0-id_desc-0-${pageSize}-${page}.json`
 }
 
 async function fetchJsonPage(client, pathname) {

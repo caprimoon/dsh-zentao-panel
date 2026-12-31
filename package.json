@@ -1,6 +1,6 @@
 {
   "name": "dsh-zentao-panel",
-  "version": "0.11.0",
+  "version": "0.11.1",
   "description": "ZenTao worklist panel and agent tools for DeepSeek Harness: your open tasks and Bugs in the sidebar, with dry-run write-back and read-back verification.",
   "type": "module",
   "license": "MIT",
@@ -30,7 +30,7 @@
     "LICENSE"
   ],
   "scripts": {
-    "test": "node scripts/keyword.test.mjs",
+    "test": "node scripts/keyword.test.mjs && node scripts/worklist-path.test.mjs",
     "smoke": "node scripts/smoke.mjs",
     "release": "node scripts/release.mjs"
   },
