@@ -153,9 +153,7 @@ def collect(zen: ZenTao, module: str) -> tuple[list[dict], dict]:
     expected = 0
     page, page_total = 1, 1
     while page <= page_total and page <= MAX_PAGES:
-        # `param` is the second positional path-info argument.  Keeping the
-        # explicit 0 is required by some ZenTao versions for the Bug list.
-        path = f"/my-work-{module}-assignedTo-0-id_desc-0-{PAGE_SIZE}-{page}.json"
+        path = f"/my-work-{module}-assignedTo--id_desc-0-{PAGE_SIZE}-{page}.json"
         data = zen.json_page(path)
         batch = data.get(key) or []
         added = 0

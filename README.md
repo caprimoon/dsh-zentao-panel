@@ -38,7 +38,7 @@
 | 用途 | 接口 |
 | --- | --- |
 | 登录 | `GET /user-refreshRandom.html` → `POST /user-login.html`（`password = md5(md5(明文) + rand)`，cookie 会话自己维护） |
-| 我的列表 | `GET /my-work-task-assignedTo-0-id_desc-<recTotal>-<recPerPage>-<pageID>.json`、`/my-work-bug-assignedTo-0-id_desc-...json` |
+| 我的列表 | `GET /my-work-task-assignedTo--id_desc-<recTotal>-<recPerPage>-<pageID>.json`、`/my-work-bug-assignedTo-...json` |
 | 任务详情 | `GET /task-view-<id>.json`（描述、多人分工、附件、动态、执行名） |
 | Bug 详情 | `GET /bug-view-<id>.json`（复现步骤、解决方案、动态） |
 
